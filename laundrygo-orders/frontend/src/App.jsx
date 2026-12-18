@@ -3,9 +3,11 @@ import {
   createOrder,
   fetchCustomers,
   fetchHealth,
+  fetchOrderDetail,
   fetchOrders,
   fetchServiceTypes,
   markOrderReady,
+  rescheduleOrder,
 } from "./api/ordersApi";
 
 const INITIAL_FORM = {
@@ -32,6 +34,9 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [filters, setFilters] = useState({ status: "", serviceType: "", washDate: "" });
   const [banner, setBanner] = useState(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [newWashDate, setNewWashDate] = useState("");
+  const [historyData, setHistoryData] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -80,6 +85,37 @@ export default function App() {
         text: `Đơn #${data.order.id} đã giặt xong. Hạn lấy đồ: ${data.order.pickupDeadline}`,
       });
       await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  function openReschedule(order) {
+    setRescheduleTarget(order);
+    setNewWashDate(order.washDate);
+  }
+
+  async function handleRescheduleSubmit(event) {
+    event.preventDefault();
+    if (!rescheduleTarget) return;
+    try {
+      const data = await rescheduleOrder(rescheduleTarget.id, newWashDate);
+      setBanner({
+        type: "ok",
+        text: `Đã dời đơn #${data.order.id} sang ${data.order.washDate}. Phí dời lần này: ${money(data.fee)}`,
+      });
+      setRescheduleTarget(null);
+      setHistoryData({ order: data.order, history: data.history });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleViewHistory(orderId) {
+    try {
+      const data = await fetchOrderDetail(orderId);
+      setHistoryData(data);
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
@@ -139,7 +175,7 @@ export default function App() {
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Khách</th><th>Dịch vụ</th><th>Số kg</th><th>Ngày giặt</th><th>Tiền giặt</th><th>Hạn lấy</th><th>Trạng thái</th><th>Thao tác</th>
+              <th>ID</th><th>Khách</th><th>Dịch vụ</th><th>Số kg</th><th>Ngày giặt</th><th>Tiền giặt</th><th>Dời lịch</th><th>Hạn lấy</th><th>Trạng thái</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -151,20 +187,89 @@ export default function App() {
                 <td>{order.weightKg}</td>
                 <td>{order.washDate}</td>
                 <td>{money(order.washFee)}</td>
+                <td>
+                  {order.rescheduleCount > 0
+                    ? `${order.rescheduleCount} lần (${money(order.rescheduleFee)})`
+                    : "0"}
+                </td>
                 <td>{order.pickupDeadline || ""}</td>
                 <td>{STATUS_LABELS[order.status] || order.status}</td>
-                <td>
+                <td className="actions-cell">
                   {order.status === "RECEIVED" && (
-                    <button type="button" onClick={() => handleMarkReady(order.id)}>
-                      Giặt xong
-                    </button>
+                    <>
+                      <button type="button" onClick={() => handleMarkReady(order.id)}>
+                        Giặt xong
+                      </button>
+                      <button type="button" className="secondary" onClick={() => openReschedule(order)}>
+                        Dời lịch
+                      </button>
+                    </>
                   )}
+                  <button type="button" className="outline" onClick={() => handleViewHistory(order.id)}>
+                    Lịch sử
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {rescheduleTarget && (
+        <div className="card">
+          <h3>Dời lịch đơn #{rescheduleTarget.id} ({rescheduleTarget.customer?.name})</h3>
+          <p className="meta">
+            Ngày giặt hiện tại: <strong>{rescheduleTarget.washDate}</strong> · Đã dời {rescheduleTarget.rescheduleCount}/2 lần
+          </p>
+          <form className="inline-form" onSubmit={handleRescheduleSubmit}>
+            <label>
+              Ngày giặt mới{" "}
+              <input type="date" value={newWashDate} onChange={(e) => setNewWashDate(e.target.value)} required />
+            </label>
+            <button type="submit">Xác nhận dời lịch</button>
+            <button type="button" className="secondary" onClick={() => setRescheduleTarget(null)}>
+              Đóng
+            </button>
+          </form>
+        </div>
+      )}
+
+      {historyData && (
+        <div className="card">
+          <div className="card-header">
+            <h3>Lịch sử dời lịch – Đơn #{historyData.order.id} ({historyData.order.customer?.name})</h3>
+            <button type="button" className="secondary" onClick={() => setHistoryData(null)}>
+              Đóng
+            </button>
+          </div>
+          <p className="meta">
+            Số lần đã dời: {historyData.order.rescheduleCount} · Tổng phí dời: {money(historyData.order.rescheduleFee)}
+          </p>
+          {historyData.history.length === 0 ? (
+            <p className="meta">Chưa có bản ghi lịch sử dời lịch nào trong hệ thống cho đơn này.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Ngày giặt trước</th><th>Ngày giặt sau</th><th>Số ngày dời</th><th>Phí dời</th><th>Ngày dời</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historyData.history.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.id}</td>
+                    <td>{item.oldWashDate}</td>
+                    <td>{item.newWashDate}</td>
+                    <td>{item.movedDays}</td>
+                    <td>{money(item.fee)}</td>
+                    <td>{item.rescheduledDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

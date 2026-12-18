@@ -39,6 +39,11 @@ button {
   font-weight: 600;
 }
 button.secondary { background: #475569; margin-right: 4px; }
+button.outline { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
+.actions-cell { display: flex; flex-wrap: wrap; gap: 6px; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.card-header h3 { margin: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { background: #f1f5f9; }
