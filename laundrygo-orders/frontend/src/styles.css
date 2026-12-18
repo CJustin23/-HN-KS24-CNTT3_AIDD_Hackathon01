@@ -1,6 +1,6 @@
 body {
   font-family: system-ui, -apple-system, sans-serif;
-  max-width: 1080px;
+  max-width: 1240px;
   margin: 24px auto;
   padding: 0 16px;
   color: #1e293b;
@@ -44,6 +44,11 @@ button.outline { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .card-header h3 { margin: 0; }
+.table-wrap { overflow-x: auto; }
+.points-strip { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.pill { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 3px 10px; }
+.sub-text { color: #64748b; font-size: 12px; }
+.loss-note { color: #b91c1c; font-size: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { background: #f1f5f9; }
